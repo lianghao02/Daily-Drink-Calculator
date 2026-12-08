@@ -891,6 +891,13 @@ button {
   overscroll-behavior: contain;
 }
 
+.sheet-urgent-btn {
+  width: 100%;
+  margin-bottom: 12px;
+  color: var(--series-accent);
+  background: var(--series-accent-soft);
+}
+
 .tune-box {
   background: var(--series-bg-surface-warm);
   border: 2px solid var(--series-border-strong);

@@ -27,6 +27,7 @@
     },
     navButtons: document.querySelectorAll('.nav-btn'),
     // 熱萃急冷分頁
+    urgentHeading: document.getElementById('urgentHeading'),
     urgentTargetTag: document.getElementById('urgentTargetTag'),
     urgentDrinkGroup: document.getElementById('urgentDrinkGroup'),
     urgentMethodGroup: document.getElementById('urgentMethodGroup'),
@@ -37,8 +38,7 @@
     sheetSubtitle: document.getElementById('sheetSubtitle'),
     sheetCloseBtn: document.getElementById('sheetCloseBtn'),
     sheetTuneBox: document.getElementById('sheetTuneBox'),
-    sheetBrewRow: document.getElementById('sheetBrewRow'),
-    sheetBrewGroup: document.getElementById('sheetBrewGroup'),
+    sheetUrgentBtn: document.getElementById('sheetUrgentBtn'),
     sheetCoffeeRow: document.getElementById('sheetCoffeeRow'),
     sheetCoffeeGroup: document.getElementById('sheetCoffeeGroup'),
     sheetTeaBagRow: document.getElementById('sheetTeaBagRow'),
@@ -59,8 +59,8 @@
       shareMode: 'solo',
       prefs: {
         latte: { coffeeG: 2, richerMilk: false },
-        milk_tea: { brewMode: 'cold', teaBags: 2, richerMilk: false },
-        yuanyang: { brewMode: 'cold', coffeeG: 2, richerMilk: false },
+        milk_tea: { teaBags: 2, richerMilk: false },
+        yuanyang: { coffeeG: 2, richerMilk: false },
         kids_milk: { kidsServings: 1, kidsIce: false }
       },
       urgentDrinkId: 'yuanyang',
@@ -74,7 +74,7 @@
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return base;
       const parsed = JSON.parse(raw);
-      return {
+      const restored = {
         page: ['drinks', 'urgent', 'guide'].indexOf(parsed.page) >= 0 ? parsed.page : base.page,
         targetMl: calc.clampTargetMl(parsed.targetMl),
         shareMode: parsed.shareMode === 'share_two' ? 'share_two' : 'solo',
@@ -87,6 +87,9 @@
         urgentDrinkId: parsed.urgentDrinkId === 'milk_tea' ? 'milk_tea' : 'yuanyang',
         urgentMode: parsed.urgentMode === 'hot_fresh_milk' ? 'hot_fresh_milk' : 'hot_powder'
       };
+      delete restored.prefs.milk_tea.brewMode;
+      delete restored.prefs.yuanyang.brewMode;
+      return restored;
     } catch (_) {
       return base;
     }
@@ -109,20 +112,19 @@
     return btn;
   }
 
-  function getRecipeForDrink(drinkId, overrides) {
+  function getRecipeForDrink(drinkId, brewMode = 'cold') {
     const pref = state.prefs[drinkId] || {};
-    const params = Object.assign({
+    return calc.calculateRecipe({
       targetMl: state.targetMl,
       drinkId: drinkId,
       shareMode: state.shareMode,
-      brewMode: pref.brewMode || 'cold',
+      brewMode,
       coffeeG: pref.coffeeG,
       teaBags: pref.teaBags,
       richerMilk: pref.richerMilk,
       kidsServings: pref.kidsServings,
       kidsIce: pref.kidsIce
-    }, overrides || {});
-    return calc.calculateRecipe(params);
+    });
   }
 
   function buildResultFragment(res) {
@@ -228,20 +230,10 @@
       metrics.push({ k: label, v: value });
     }
 
-    if (res.brewMode === 'cold') {
-      add(res.drink.hasTea ? '冷泡紅茶' : '冰開水', 'liquid');
-      add('奶粉', 'powder');
-      add('咖啡粉', 'coffee');
-      add('冰塊', 'ice');
-    } else {
-      if (res.brewMode === 'hot_fresh_milk') {
-        add('鮮奶', 'fresh_milk');
-      } else {
-        add('奶粉', 'powder');
-      }
-      add('咖啡粉', 'coffee');
-      add('補冰', 'lock_ice');
-    }
+    add(res.drink.hasTea ? '冷泡紅茶' : '冰開水', 'liquid');
+    add('奶粉', 'powder');
+    add('咖啡粉', 'coffee');
+    add('冰塊', 'ice');
     return metrics;
   }
 
@@ -350,8 +342,6 @@
       modeHint.id = 'mode-' + drinkId;
       if (drinkId === 'kids_milk') {
         modeHint.textContent = res.controls.kidsServings === 2 ? '2 份・分 2 杯' : '小朋友 1 份';
-      } else if (res.brewMode !== 'cold') {
-        modeHint.textContent = res.brewMode === 'hot_fresh_milk' ? '急冷鮮奶' : '急冷奶粉';
       } else if (res.shareMode === 'share_two') {
         modeHint.textContent = '搖勻後分 2 杯';
       } else {
@@ -371,7 +361,7 @@
     const shareText = (calc.supportsShareMode(state.targetMl, 'yuanyang') && state.shareMode === 'share_two')
       ? '2 人分著喝'
       : '1 人獨享';
-    el.urgentTargetTag.textContent = state.targetMl + ' ml・' + shareText;
+    el.urgentTargetTag.textContent = '配方杯量 ' + state.targetMl + ' ml・' + shareText;
 
     el.urgentDrinkGroup.querySelectorAll('.seg-btn').forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(btn.getAttribute('data-urgent-drink') === state.urgentDrinkId));
@@ -380,7 +370,7 @@
       btn.setAttribute('aria-pressed', String(btn.getAttribute('data-urgent-mode') === state.urgentMode));
     });
 
-    const res = getRecipeForDrink(state.urgentDrinkId, { brewMode: state.urgentMode });
+    const res = getRecipeForDrink(state.urgentDrinkId, state.urgentMode);
     el.urgentResultCard.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'bar-head';
@@ -401,12 +391,7 @@
     el.sheetTitle.textContent = res.title;
     el.sheetSubtitle.textContent = res.subtitle;
 
-    el.sheetBrewRow.hidden = !res.controls.showBrewMode;
-    if (res.controls.showBrewMode) {
-      el.sheetBrewGroup.querySelectorAll('.seg-btn').forEach(function (btn) {
-        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-brew') === res.brewMode));
-      });
-    }
+    el.sheetUrgentBtn.hidden = !res.drink.supportsHotUrgent;
 
     const focusedOption = document.activeElement?.dataset.recipeOption;
     if (res.controls.coffeeOptions.length > 0) {
@@ -471,7 +456,7 @@
       });
     }
 
-    const anyTune = !el.sheetBrewRow.hidden || !el.sheetCoffeeRow.hidden || !el.sheetTeaBagRow.hidden || !el.sheetRichRow.hidden || !el.sheetKidsServingsRow.hidden || !el.sheetKidsIceRow.hidden;
+    const anyTune = !el.sheetCoffeeRow.hidden || !el.sheetTeaBagRow.hidden || !el.sheetRichRow.hidden || !el.sheetKidsServingsRow.hidden || !el.sheetKidsIceRow.hidden;
     el.sheetTuneBox.hidden = !anyTune;
 
     el.sheetResultContent.replaceChildren(buildResultFragment(res));
@@ -505,16 +490,18 @@
     renderSheet();
   }
 
+  function showPage(page) {
+    closeSheet();
+    state.page = page;
+    saveState();
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
   // ==================== 事件綁定 ====================
   el.navButtons.forEach(function (btn) {
     btn.addEventListener('click', function () {
-      const target = btn.getAttribute('data-nav');
-      if (!target || !el.pages[target]) return;
-      state.page = target;
-      closeSheet();
-      saveState();
-      renderAll();
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      showPage(btn.dataset.nav);
     });
   });
 
@@ -583,12 +570,10 @@
     renderUrgentPage();
   });
 
-  el.sheetBrewGroup.addEventListener('click', function (e) {
-    const btn = e.target.closest('.seg-btn');
-    if (!btn || !activeSheetDrinkId) return;
-    state.prefs[activeSheetDrinkId].brewMode = btn.getAttribute('data-brew');
-    saveState();
-    renderAll();
+  el.sheetUrgentBtn.addEventListener('click', function () {
+    state.urgentDrinkId = activeSheetDrinkId;
+    showPage('urgent');
+    el.urgentHeading.focus({ preventScroll: true });
   });
 
   el.sheetRichGroup.addEventListener('click', function (e) {

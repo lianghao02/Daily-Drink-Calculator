@@ -31,9 +31,9 @@
     <section class="page-view" id="pageDrinks" data-page="drinks" aria-labelledby="targetHeading">
       <div class="card cup-bar">
         <div class="bar-head">
-          <h2 id="targetHeading">今天預計泡多少？</h2>
+          <h2 id="targetHeading">選配方杯量</h2>
           <form class="custom-cup-wrap" id="customTargetForm" novalidate>
-            <label for="customTargetInput" class="sr-only">自訂預計沖泡容量（毫升）</label>
+            <label for="customTargetInput" class="sr-only">自訂配方杯量（毫升）</label>
             <input
               id="customTargetInput"
               class="custom-cup-input"
@@ -50,7 +50,7 @@
           </form>
         </div>
 
-        <p class="input-hint" id="targetHelp">自訂 300–900 ml。實際成品量見各卡片。</p>
+        <p class="input-hint" id="targetHelp">自訂 300–900 ml。各卡片顯示預估成品量。</p>
 
         <div class="chip-grid chip-grid-5" id="targetPresetGroup" role="group" aria-label="常見預計沖泡容量">
           <button type="button" class="chip" data-target="400">400</button>
@@ -77,8 +77,8 @@
     <section class="page-view" id="pageUrgent" data-page="urgent" aria-labelledby="urgentHeading" hidden>
       <div class="card urgent-controls">
         <div class="bar-head">
-          <h2 id="urgentHeading">熱萃急冷</h2>
-          <span class="cup-tag" id="urgentTargetTag">預計泡 800 ml</span>
+          <h2 id="urgentHeading" tabindex="-1">熱萃急冷</h2>
+          <span class="cup-tag" id="urgentTargetTag">配方杯量 800 ml</span>
         </div>
 
         <div class="urgent-switch-grid">
@@ -202,18 +202,10 @@
       </div>
 
       <div class="sheet-body">
+        <button type="button" class="seg-btn sheet-urgent-btn" id="sheetUrgentBtn" hidden>改用熱萃急冷</button>
         <details class="tune-box" id="sheetTuneBox" hidden>
           <summary>微調配方</summary>
           <div class="tune-controls">
-            <div class="tune-row" id="sheetBrewRow" hidden>
-              <span class="tune-label">紅茶狀態</span>
-              <div class="seg-group" id="sheetBrewGroup" role="group" aria-label="紅茶狀態">
-                <button type="button" class="seg-btn" data-brew="cold">昨晚冷泡</button>
-                <button type="button" class="seg-btn" data-brew="hot_powder">急冷奶粉</button>
-                <button type="button" class="seg-btn" data-brew="hot_fresh_milk">急冷鮮奶</button>
-              </div>
-            </div>
-
             <div class="tune-row" id="sheetCoffeeRow" hidden>
               <span class="tune-label">咖啡粉</span>
               <div class="seg-group" id="sheetCoffeeGroup" role="group" aria-label="咖啡粉克數"></div>

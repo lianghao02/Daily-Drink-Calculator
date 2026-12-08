@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-series-app="drink">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF5E8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="冰飲配比" />
+  <meta name="description" content="手機專用離線冰飲配比速查工具：依今天預計要泡的容量與品項，一屏比較配比並點擊卡片展開步驟。" />
+  <title>每日冰飲配比手帳</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">飲</span>
+      <div class="brand-copy">
+        <h1>每日冰飲配比手帳</h1>
+        <span class="brand-sub">900 ml 搖搖杯・無加糖速查</span>
+      </div>
+    </div>
+    <span class="mode-status" id="offlineBadge" aria-live="polite">PWA 離線就緒</span>
+  </header>
+
+  <main class="app-main">
+    <!-- ==================== 分頁 1：選飲品（單屏速覽＋點擊卡片展開） ==================== -->
+    <section class="page-view" id="pageDrinks" data-page="drinks" aria-labelledby="targetHeading">
+      <div class="card cup-bar">
+        <div class="bar-head">
+          <h2 id="targetHeading">今天預計泡多少？</h2>
+          <div class="custom-cup-wrap">
+            <label for="customTargetInput" class="sr-only">自訂預計沖泡容量（毫升）</label>
+            <input
+              id="customTargetInput"
+              class="custom-cup-input"
+              type="number"
+              inputmode="numeric"
+              min="300"
+              max="900"
+              step="10"
+              value="800"
+              aria-label="自訂預計沖泡容量（ml）"
+            />
+            <span class="custom-cup-unit">ml</span>
+          </div>
+        </div>
+
+        <div class="chip-grid chip-grid-5" id="targetPresetGroup" role="group" aria-label="常見預計沖泡容量">
+          <button type="button" class="chip" data-target="400">400</button>
+          <button type="button" class="chip" data-target="500">500</button>
+          <button type="button" class="chip" data-target="600">600</button>
+          <button type="button" class="chip" data-target="750">750</button>
+          <button type="button" class="chip" data-target="800">800</button>
+        </div>
+
+        <div class="serving-strip" id="shareModeRow" hidden>
+          <div class="seg-group" id="shareModeGroup" role="group" aria-label="大杯喝法（1人獨享或2人分裝）"></div>
+        </div>
+      </div>
+
+      <div class="section-meta">
+        <h2>點卡片看完整配比與步驟</h2>
+        <span class="section-hint" id="targetSummaryHint">預計泡 800 ml・1 人獨享</span>
+      </div>
+
+      <div class="drink-card-grid" id="drinkCardGrid" role="list" aria-label="今日飲品配比卡片"></div>
+    </section>
+
+    <!-- ==================== 分頁 2：熱萃急冷（忘記冷泡 3 分鐘應急） ==================== -->
+    <section class="page-view" id="pageUrgent" data-page="urgent" aria-labelledby="urgentHeading" hidden>
+      <div class="card urgent-controls">
+        <div class="bar-head">
+          <h2 id="urgentHeading">忘記冷泡・熱萃急冷</h2>
+          <span class="cup-tag" id="urgentTargetTag">預計泡 800 ml</span>
+        </div>
+
+        <div class="urgent-switch-grid">
+          <div class="seg-group" id="urgentDrinkGroup" role="group" aria-label="急冷飲品">
+            <button type="button" class="seg-btn" data-urgent-drink="milk_tea">冰奶茶</button>
+            <button type="button" class="seg-btn" data-urgent-drink="yuanyang">冰鴛鴦</button>
+          </div>
+          <div class="seg-group" id="urgentMethodGroup" role="group" aria-label="急冷奶底版本">
+            <button type="button" class="seg-btn" data-urgent-mode="hot_powder">奶粉版</button>
+            <button type="button" class="seg-btn" data-urgent-mode="hot_fresh_milk">鮮奶版</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card urgent-result" id="urgentResultCard" aria-live="polite"></div>
+    </section>
+
+    <!-- ==================== 分頁 3：食安與禁忌速查 ==================== -->
+    <section class="page-view" id="pageGuide" data-page="guide" aria-labelledby="guideHeading" hidden>
+      <div class="section-meta">
+        <h2 id="guideHeading">食安、保存與熱泡禁忌</h2>
+        <span class="section-hint">點開各項目速查</span>
+      </div>
+
+      <div class="guide-stack">
+        <details class="card guide-card" open>
+          <summary>
+            <span>乳品食安紅線（FDA 溫控）</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="guide-body">
+            <ul>
+              <li>保冷杯須維持 <strong>5°C 以下</strong>，對嘴喝一律<strong>中午前喝完</strong>。</li>
+              <li>若已退冰回室溫，放置勿超過 <strong>2 小時</strong>（環境 &gt;32°C 勿超過 <strong>1 小時</strong>）。</li>
+              <li>當天以中性洗碗精與杯刷洗淨杯身、彈簧球、飲口與矽膠圈，開蓋晾乾。</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="card guide-card">
+          <summary>
+            <span>熱泡 3 大禁忌（必避地雷）</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="guide-body">
+            <ul>
+              <li><strong>勿用滾水直沖奶粉</strong>：高溫易結硬塊（紅牛奶粉可溫熱泡，但需先降溫或溫水拌勻）。</li>
+              <li><strong>嚴禁保冷杯裝熱茶蓋緊搖晃</strong>：熱氣膨脹易噴濺燙傷，且真空層會悶澀茶湯。</li>
+              <li><strong>碎茶熱泡勿超過 2 分鐘</strong>：無糖阿薩姆超過 2 分鐘明顯苦澀，勿擠壓茶包。</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="card guide-card">
+          <summary>
+            <span>腸胃、咖啡因與防潮保存</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="guide-body">
+            <ul>
+              <li><strong>配餐飲用</strong>：搭早餐或餐後喝，避開空腹誘發胃食道逆流。</li>
+              <li><strong>咖啡因與乳糖</strong>：鴛鴦含紅茶＋咖啡，總咖啡因高於同份量奶咖；「無加糖」仍含奶粉天然乳糖。</li>
+              <li><strong>常溫密封不進冰箱</strong>：2.1 kg 奶粉每次分裝 200～300 g 至小罐，整罐開封後 <strong>2 個月內</strong>用完（成人＋小孩日飲 2 杯約 35 天用完）。</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="card guide-card">
+          <summary>
+            <span>固定原料與器具基準</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="guide-body">
+            <ul>
+              <li><strong>主力器具</strong>：900 ml 不鏽鋼保冷搖搖杯（附不鏽鋼彈簧球）</li>
+              <li><strong>咖啡</strong>：雀巢金牌微研磨咖啡 120 g</li>
+              <li><strong>奶粉</strong>：紅牛特級即溶全脂奶粉 2.1 kg（30 g ≈ 國健署 1 份乳品）</li>
+              <li><strong>紅茶</strong>：天仁茗茶防潮包阿薩姆紅茶 2 g × 100 入（優格另用鮮奶）</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 底部常駐導航列 ==================== -->
+  <nav class="primary-nav" aria-label="主要導航">
+    <button type="button" class="nav-btn" data-nav="drinks" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 8h12l-1.2 11a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6 8z"/>
+        <path d="M4.5 8h15"/>
+        <path d="M9 4h6l1 4H8l1-4z"/>
+      </svg>
+      <span>選飲品</span>
+    </button>
+    <button type="button" class="nav-btn" data-nav="urgent">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+      </svg>
+      <span>熱萃急冷</span>
+    </button>
+    <button type="button" class="nav-btn" data-nav="guide">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l7 4v5c0 4.5-3 8.2-7 9.5C8 20.2 5 16.5 5 12V7l7-4z"/>
+        <path d="M9.5 12.2l1.8 1.8 3.6-3.8"/>
+      </svg>
+      <span>食安禁忌</span>
+    </button>
+  </nav>
+
+  <!-- ==================== 飲品詳情底部抽屜（點擊卡片才展開） ==================== -->
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden>
+    <div class="sheet-dialog" id="drinkSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div class="sheet-head-text">
+          <h2 id="sheetTitle" class="sheet-title">冰鴛鴦｜800 ml 單人清爽大杯</h2>
+          <p id="sheetSubtitle" class="sheet-subtitle"></p>
+        </div>
+        <button type="button" class="sheet-close" id="sheetCloseBtn" aria-label="關閉配方詳情">關閉</button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="tune-box" id="sheetTuneBox" hidden>
+          <div class="tune-row" id="sheetBrewRow" hidden>
+            <span class="tune-label">紅茶狀態</span>
+            <div class="seg-group" id="sheetBrewGroup" role="group" aria-label="紅茶狀態">
+              <button type="button" class="seg-btn" data-brew="cold">昨晚冷泡</button>
+              <button type="button" class="seg-btn" data-brew="hot_powder">急冷奶粉</button>
+              <button type="button" class="seg-btn" data-brew="hot_fresh_milk">急冷鮮奶</button>
+            </div>
+          </div>
+
+          <div class="tune-row" id="sheetCoffeeRow" hidden>
+            <span class="tune-label">咖啡粉</span>
+            <div class="seg-group" id="sheetCoffeeGroup" role="group" aria-label="咖啡粉克數"></div>
+          </div>
+
+          <div class="tune-row" id="sheetTeaBagRow" hidden>
+            <span class="tune-label">茶包數</span>
+            <div class="seg-group" id="sheetTeaBagGroup" role="group" aria-label="茶包數量"></div>
+          </div>
+
+          <div class="tune-row" id="sheetRichRow" hidden>
+            <span class="tune-label">奶香濃淡</span>
+            <div class="seg-group" id="sheetRichGroup" role="group" aria-label="大杯茶水量">
+              <button type="button" class="seg-btn" data-rich="false">清爽 450 ml</button>
+              <button type="button" class="seg-btn" data-rich="true">濃奶 400 ml</button>
+            </div>
+          </div>
+
+          <div class="tune-row" id="sheetKidsServingsRow" hidden>
+            <span class="tune-label">份數（獨立不隨大人變動）</span>
+            <div class="seg-group" id="sheetKidsServingsGroup" role="group" aria-label="小朋友牛奶份數">
+              <button type="button" class="seg-btn" data-kids-servings="1">1 份（200 ml 水）</button>
+              <button type="button" class="seg-btn" data-kids-servings="2">2 份（分 2 杯）</button>
+            </div>
+          </div>
+
+          <div class="tune-row" id="sheetKidsIceRow" hidden>
+            <span class="tune-label">冰塊</span>
+            <div class="seg-group" id="sheetKidsIceGroup" role="group" aria-label="小朋友牛奶冰塊">
+              <button type="button" class="seg-btn" data-kids-ice="false">不加冰</button>
+              <button type="button" class="seg-btn" data-kids-ice="true">少冰</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="sheetResultContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/recipes.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

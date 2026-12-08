@@ -1,0 +1,10 @@
+# 作業系統與編輯器暫存
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+.vscode/
+
+# 測試或本機暫存
+node_modules/
+.cache/

@@ -73,7 +73,7 @@ body {
   font-variant-numeric: tabular-nums;
   color: var(--series-ink);
   background-color: var(--series-bg-canvas);
-  background-image: radial-gradient(var(--series-bg-dot) 1.25px, transparent 1.25px);
+  background-image: radial-gradient(var(--series-bg-dot) 1px, transparent 1.25px);
   background-size: 24px 24px;
   min-height: 100dvh;
 }
@@ -212,6 +212,12 @@ button {
   font-weight: 800;
 }
 
+.input-hint {
+  margin: -4px 0 10px;
+  font-size: 0.75rem;
+  color: var(--series-muted);
+}
+
 .cup-tag {
   font-size: 0.75rem;
   font-weight: 800;
@@ -230,30 +236,49 @@ button {
   background: var(--series-bg-surface-warm);
   border: 2px solid var(--series-border-strong);
   border-radius: var(--radius-sm);
-  padding: 1px 8px;
+  padding-inline: 4px 0;
 }
 
 .custom-cup-wrap:focus-within {
-  outline: 3px solid var(--series-gold);
+  outline: 3px solid var(--series-focus-ring);
   outline-offset: 1px;
 }
 
 .custom-cup-input {
-  width: 58px;
+  width: 42px;
   border: 0;
   background: transparent;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 800;
   color: var(--series-ink);
   text-align: right;
+  min-height: 44px;
   padding: 5px 0;
   outline: none;
+  appearance: textfield;
+}
+
+.custom-cup-input::-webkit-inner-spin-button {
+  appearance: none;
 }
 
 .custom-cup-unit {
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--series-muted);
+}
+
+.custom-cup-apply {
+  align-self: stretch;
+  min-width: 44px;
+  padding: 0 5px;
+  border: 0;
+  border-inline-start: 1px solid var(--series-border-soft);
+  border-radius: 0 8px 8px 0;
+  background: var(--series-accent-soft);
+  color: var(--series-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 
 /* 5 鍵常見杯容 */
@@ -290,6 +315,10 @@ button {
 }
 
 /* 份量模式精簡條 */
+.serving-strip .seg-btn {
+  flex: 1 1 0;
+}
+
 .serving-strip {
   margin-top: 10px;
   padding-top: 9px;
@@ -304,7 +333,7 @@ button {
 
 .seg-btn {
   flex: 1 1 auto;
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 8px;
   border-radius: var(--radius-sm);
   border: 2px solid var(--series-border-strong);
@@ -326,28 +355,6 @@ button {
 .seg-btn[aria-pressed="true"] {
   background: var(--series-ink);
   color: var(--series-bg-canvas);
-}
-
-.seg-btn-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 48px;
-  padding: 6px 4px;
-  line-height: 1.2;
-}
-
-.seg-main {
-  font-size: 0.8125rem;
-  font-weight: 800;
-}
-
-.seg-sub {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  opacity: 0.78;
 }
 
 /* 區段小標 */
@@ -373,21 +380,25 @@ button {
 
 /* ==================== 2x2 飲品精簡卡片（點擊才展開） ==================== */
 .drink-card-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 .drink-card {
-  position: relative;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   text-align: left;
   gap: 8px;
-  padding: 12px;
+  padding: 10px 11px;
   background: var(--series-bg-surface);
-  border: 2.5px solid var(--series-border-strong);
+  border: 2px solid var(--series-border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   color: var(--series-ink);
@@ -405,9 +416,10 @@ button {
 
 .drink-card-top {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
 }
 
 .drink-card-title {
@@ -470,7 +482,7 @@ button {
   letter-spacing: -0.02em;
   color: var(--series-accent);
   line-height: 1.25;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .drink-card-foot {
@@ -478,6 +490,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
+  margin-top: auto;
   padding-top: 6px;
   border-top: 1.5px dashed var(--series-border-soft);
   font-size: 0.75rem;
@@ -487,6 +500,8 @@ button {
 
 .drink-card-cta {
   color: var(--series-accent);
+  font-size: 1.125rem;
+  line-height: 1;
 }
 
 /* ==================== 熱萃急冷分頁 ==================== */
@@ -501,27 +516,10 @@ button {
 }
 
 /* ==================== 共用結果內容（Sheet ＆ 急冷頁共用） ==================== */
-.result-badges {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-
-.info-badge {
-  font-size: 0.75rem;
-  font-weight: 800;
-  background: var(--series-bg-surface-subtle);
-  border: 1.5px solid var(--series-border-strong);
-  color: var(--series-ink);
-  padding: 3px 8px;
-  border-radius: 8px;
-}
-
 .fill-box {
   border-radius: var(--radius-md);
   padding: 10px 12px;
-  margin-bottom: 12px;
+  margin: 12px 0;
   border: 2px solid var(--series-border-strong);
 }
 
@@ -576,7 +574,6 @@ button {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 85%;
   width: 2px;
   background: var(--series-border-strong);
 }
@@ -604,6 +601,17 @@ button {
   border-bottom: 1.5px dashed var(--series-border-soft);
 }
 
+.recipe-row-long {
+  display: grid;
+  gap: 4px;
+}
+
+.recipe-row-long .recipe-value {
+  max-width: none;
+  text-align: left;
+  font-size: 1.0625rem;
+}
+
 .recipe-row:last-child {
   border-bottom: 2px solid var(--series-border-strong);
 }
@@ -629,7 +637,8 @@ button {
   font-size: 1.3125rem;
   font-weight: 900;
   color: var(--series-accent);
-  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 52%;
   text-align: right;
 }
 
@@ -710,6 +719,16 @@ button {
   padding: 10px 14px 14px;
 }
 
+.guide-source {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: var(--series-muted);
+}
+
+.guide-source a {
+  color: var(--series-accent);
+}
+
 .guide-body ul {
   margin: 0;
   padding-left: 18px;
@@ -771,8 +790,21 @@ button {
 .sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.sheet-backdrop::backdrop {
   background: rgba(30, 41, 59, 0.48);
+}
+
+.sheet-backdrop[open] {
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -836,7 +868,7 @@ button {
 }
 
 .sheet-close {
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   border: 2px solid var(--series-border-strong);
@@ -863,8 +895,18 @@ button {
   background: var(--series-bg-surface-warm);
   border: 2px solid var(--series-border-strong);
   border-radius: var(--radius-md);
-  padding: 10px;
   margin-bottom: 12px;
+}
+
+.tune-box summary {
+  min-height: 44px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.tune-controls {
+  padding: 0 10px 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -876,7 +918,7 @@ button {
   gap: 5px;
 }
 
-.tune-row + .tune-row {
+.tune-row:not([hidden]) ~ .tune-row:not([hidden]) {
   padding-top: 8px;
   border-top: 1.5px dashed var(--series-border-soft);
 }
@@ -888,8 +930,12 @@ button {
 }
 
 @media (max-width: 359px) {
-  .drink-card-grid {
-    grid-template-columns: 1fr;
+  .drink-card {
+    padding-inline: 8px;
+  }
+
+  .chip-grid {
+    gap: 4px;
   }
   .recipe-value {
     font-size: 1.125rem;

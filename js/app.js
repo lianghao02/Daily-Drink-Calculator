@@ -9,14 +9,15 @@
 
   const state = loadState();
   let activeSheetDrinkId = null;
+  const drinkCards = new Map();
 
   const el = {
     offlineBadge: document.getElementById('offlineBadge'),
+    customTargetForm: document.getElementById('customTargetForm'),
     customTargetInput: document.getElementById('customTargetInput'),
     targetPresetGroup: document.getElementById('targetPresetGroup'),
     shareModeRow: document.getElementById('shareModeRow'),
     shareModeGroup: document.getElementById('shareModeGroup'),
-    targetSummaryHint: document.getElementById('targetSummaryHint'),
     drinkCardGrid: document.getElementById('drinkCardGrid'),
     // 分頁
     pages: {
@@ -31,7 +32,7 @@
     urgentMethodGroup: document.getElementById('urgentMethodGroup'),
     urgentResultCard: document.getElementById('urgentResultCard'),
     // 飲品詳情底部抽屜
-    sheetBackdrop: document.getElementById('sheetBackdrop'),
+    drinkSheet: document.getElementById('drinkSheet'),
     sheetTitle: document.getElementById('sheetTitle'),
     sheetSubtitle: document.getElementById('sheetSubtitle'),
     sheetCloseBtn: document.getElementById('sheetCloseBtn'),
@@ -127,18 +128,6 @@
   function buildResultFragment(res) {
     const frag = document.createDocumentFragment();
 
-    if (res.badges && res.badges.length) {
-      const badgeWrap = document.createElement('div');
-      badgeWrap.className = 'result-badges';
-      res.badges.forEach(function (text) {
-        const span = document.createElement('span');
-        span.className = 'info-badge';
-        span.textContent = text;
-        badgeWrap.appendChild(span);
-      });
-      frag.appendChild(badgeWrap);
-    }
-
     // 900 ml 搖搖杯防溢校核條
     const fillBox = document.createElement('div');
     fillBox.className = 'fill-box';
@@ -163,7 +152,7 @@
     fillBar.style.width = Math.min(100, res.fill.fillPct) + '%';
     const fillMark = document.createElement('div');
     fillMark.className = 'fill-mark';
-    fillMark.title = '900 ml 搖搖杯安全線 85%';
+    fillMark.style.left = calc.CONFIG.fillThresholds.safeMaxPct + '%';
     fillTrack.appendChild(fillBar);
     fillTrack.appendChild(fillMark);
 
@@ -174,7 +163,6 @@
     fillBox.appendChild(fillTop);
     fillBox.appendChild(fillTrack);
     fillBox.appendChild(fillAdvice);
-    frag.appendChild(fillBox);
 
     // 大字配比清單
     const ul = document.createElement('ul');
@@ -196,13 +184,18 @@
 
       const val = document.createElement('span');
       val.className = 'recipe-value';
+      li.classList.toggle('recipe-row-long', /[＋]/.test(item.value));
       val.textContent = item.value;
 
       li.appendChild(left);
       li.appendChild(val);
       ul.appendChild(li);
     });
-    frag.appendChild(ul);
+    if (res.fill.level === 'safe') {
+      frag.append(ul, fillBox);
+    } else {
+      frag.append(fillBox, ul);
+    }
 
     // 沖泡步驟
     const stepsBox = document.createElement('div');
@@ -228,28 +221,28 @@
     const map = {};
     res.items.forEach(function (it) { map[it.key] = it.value; });
 
-    if (res.brewMode === 'hot_fresh_milk') {
-      return [
-        { k: '熱萃茶', v: (map.hot_tea || '').replace(' 熱水 ＋ ', '+') },
-        { k: '冰鮮奶', v: map.fresh_milk || '150 ml' },
-        { k: '咖啡粉', v: map.coffee || '不加' },
-        { k: '急冷冰', v: map.chill_ice || '' }
-      ];
+    const metrics = [];
+    function add(label, key) {
+      if (!map[key]) return;
+      const value = map[key].replace('分杯各補 ', '各 ').replace(/(\d+)～(\d+) g/, '$1–$2\u202fg');
+      metrics.push({ k: label, v: value });
     }
-    if (res.brewMode === 'hot_powder') {
-      return [
-        { k: '熱萃茶', v: (map.hot_tea || '').replace(' 熱水 ＋ ', '+') },
-        { k: '奶粉', v: map.powder || '30 g' },
-        { k: '咖啡粉', v: map.coffee || '不加' },
-        { k: '補冰', v: (map.lock_ice || '').replace('分杯各補 ', '各 ').replace('～', '-').replace(/(\d+-\d+)\s*g/, '$1g') }
-      ];
+
+    if (res.brewMode === 'cold') {
+      add(res.drink.hasTea ? '冷泡紅茶' : '冰開水', 'liquid');
+      add('奶粉', 'powder');
+      add('咖啡粉', 'coffee');
+      add('冰塊', 'ice');
+    } else {
+      if (res.brewMode === 'hot_fresh_milk') {
+        add('鮮奶', 'fresh_milk');
+      } else {
+        add('奶粉', 'powder');
+      }
+      add('咖啡粉', 'coffee');
+      add('補冰', 'lock_ice');
     }
-    return [
-      { k: res.drink.hasTea ? '冷泡紅茶' : '冰開水', v: map.liquid || '—' },
-      { k: '紅牛奶粉', v: map.powder || '—' },
-      { k: '咖啡粉', v: map.coffee || '不加' },
-      { k: '冰塊', v: (map.ice || '不加冰').replace('分杯各補 ', '各 ').replace('～', '-').replace(/(\d+-\d+)\s*g/, '$1g') }
-    ];
+    return metrics;
   }
 
   function renderNavAndPages() {
@@ -271,88 +264,74 @@
     state.targetMl = target;
 
     const shareModes = calc.getAvailableShareModes(target, 'yuanyang');
-    if (shareModes.length === 0) {
-      state.shareMode = 'solo';
-    }
-
-    if (document.activeElement !== el.customTargetInput) {
-      el.customTargetInput.value = String(target);
+    if (shareModes.length === 0 && state.shareMode === 'share_two') {
+      setShareMode('solo');
     }
 
     el.targetPresetGroup.querySelectorAll('.chip').forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(Number(btn.getAttribute('data-target')) === target));
     });
 
-    if (shareModes.length > 0) {
-      el.shareModeRow.hidden = false;
-      el.shareModeGroup.innerHTML = '';
-      shareModes.forEach(function (m) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'seg-btn seg-btn-stack';
-        btn.setAttribute('aria-pressed', String(m.id === state.shareMode));
-
-        const mainTxt = document.createElement('span');
-        mainTxt.className = 'seg-main';
-        mainTxt.textContent = m.label;
-        const subTxt = document.createElement('span');
-        subTxt.className = 'seg-sub';
-        subTxt.textContent = m.desc;
-        btn.appendChild(mainTxt);
-        btn.appendChild(subTxt);
-
-        btn.addEventListener('click', function () {
-          state.shareMode = m.id;
-          if (m.id === 'solo') {
-            state.prefs.latte.coffeeG = 2;
-            state.prefs.yuanyang.coffeeG = 2;
-          } else {
-            state.prefs.latte.coffeeG = 4;
-            state.prefs.yuanyang.coffeeG = 4;
-          }
+    el.shareModeRow.hidden = shareModes.length === 0;
+    shareModes.forEach(function (mode) {
+      let button = el.shareModeGroup.querySelector('[data-share="' + mode.id + '"]');
+      if (!button) {
+        button = createBtn(mode.label, { class: 'seg-btn', 'data-share': mode.id }, function () {
+          if (state.shareMode === mode.id) return;
+          setShareMode(mode.id);
           saveState();
           renderAll();
         });
-        el.shareModeGroup.appendChild(btn);
-      });
-    } else {
-      el.shareModeRow.hidden = true;
-    }
+        el.shareModeGroup.appendChild(button);
+      }
+      button.setAttribute('aria-pressed', String(mode.id === state.shareMode));
+    });
 
-    el.targetSummaryHint.textContent = shareModes.length > 0
-      ? ('預計泡 ' + target + ' ml・' + (state.shareMode === 'share_two' ? '2 人分 2 杯' : '1 人獨享'))
-      : ('預計泡 ' + target + ' ml・1 人飲用');
-
-    el.drinkCardGrid.innerHTML = '';
     DRINK_ORDER.forEach(function (drinkId) {
       const res = getRecipeForDrink(drinkId);
       const metrics = extractCardMetrics(res);
 
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'drink-card';
-      card.setAttribute('role', 'listitem');
-      card.setAttribute('data-open-drink', drinkId);
-      card.setAttribute('aria-label', '查看' + res.drink.name + '詳細配比與沖泡步驟');
+      let card = drinkCards.get(drinkId);
+      if (!card) {
+        const item = document.createElement('li');
+        card = createBtn('', {
+          class: 'drink-card',
+          'data-open-drink': drinkId,
+          'aria-haspopup': 'dialog',
+          'aria-labelledby': 'title-' + drinkId,
+          'aria-describedby': 'metrics-' + drinkId + ' volume-' + drinkId + ' mode-' + drinkId
+        }, function () {
+          openSheet(drinkId);
+        });
+        item.appendChild(card);
+        el.drinkCardGrid.appendChild(item);
+        drinkCards.set(drinkId, card);
+      }
 
-      const top = document.createElement('div');
+      const top = document.createElement('span');
       top.className = 'drink-card-top';
       const title = document.createElement('span');
       title.className = 'drink-card-title';
+      title.id = 'title-' + drinkId;
       title.textContent = res.drink.shortName === '純牛奶' ? '純牛奶' : res.drink.name;
       const pct = document.createElement('span');
       pct.className = 'drink-card-pct';
+      pct.id = 'volume-' + drinkId;
       pct.setAttribute('data-level', res.fill.level);
-      pct.textContent = res.fill.level === 'danger'
-        ? '易溢 ' + res.fill.fillPct + '%'
-        : '約 ' + res.fill.withIceMl + 'ml';
+      const volume = res.fill.finishPerCupMl
+        ? '各約 ' + res.fill.finishPerCupMl + ' ml'
+        : '約 ' + res.fill.withIceMl + ' ml';
+      pct.textContent = res.fill.level === 'safe'
+        ? volume
+        : (res.fill.level === 'caution' ? '杯量偏滿' : '易溢出');
       top.appendChild(title);
       top.appendChild(pct);
 
-      const grid = document.createElement('div');
+      const grid = document.createElement('span');
       grid.className = 'drink-card-metrics';
+      grid.id = 'metrics-' + drinkId;
       metrics.forEach(function (m) {
-        const box = document.createElement('div');
+        const box = document.createElement('span');
         box.className = 'mini-metric';
         const k = document.createElement('span');
         k.className = 'mini-metric-k';
@@ -365,32 +344,26 @@
         grid.appendChild(box);
       });
 
-      const foot = document.createElement('div');
+      const foot = document.createElement('span');
       foot.className = 'drink-card-foot';
       const modeHint = document.createElement('span');
+      modeHint.id = 'mode-' + drinkId;
       if (drinkId === 'kids_milk') {
-        modeHint.textContent = res.controls.kidsServings === 2 ? '2 份乳品（分 2 杯）' : '固定 1 份乳品';
+        modeHint.textContent = res.controls.kidsServings === 2 ? '2 份・分 2 杯' : '小朋友 1 份';
       } else if (res.brewMode !== 'cold') {
         modeHint.textContent = res.brewMode === 'hot_fresh_milk' ? '急冷鮮奶' : '急冷奶粉';
       } else if (res.shareMode === 'share_two') {
-        modeHint.textContent = '無冰搖完分 2 杯';
+        modeHint.textContent = '搖勻後分 2 杯';
       } else {
-        modeHint.textContent = '全融約 ' + res.fill.meltedMl + ' ml';
+        modeHint.textContent = res.drink.hasTea ? '冷泡' : '冷水直沖';
       }
       const cta = document.createElement('span');
       cta.className = 'drink-card-cta';
-      cta.textContent = '展開詳情 ›';
-      foot.appendChild(modeHint);
-      foot.appendChild(cta);
+      cta.textContent = '›';
+      cta.setAttribute('aria-hidden', 'true');
+      foot.append(modeHint, cta);
 
-      card.appendChild(top);
-      card.appendChild(grid);
-      card.appendChild(foot);
-      card.addEventListener('click', function () {
-        openSheet(drinkId);
-      });
-
-      el.drinkCardGrid.appendChild(card);
+      card.replaceChildren(top, grid, foot);
     });
   }
 
@@ -419,18 +392,11 @@
   }
 
   function renderSheet() {
-    if (!activeSheetDrinkId) {
-      el.sheetBackdrop.hidden = true;
-      document.body.classList.remove('sheet-open');
-      return;
-    }
+    if (!activeSheetDrinkId) return;
 
     const drinkId = activeSheetDrinkId;
     const pref = state.prefs[drinkId];
     const res = getRecipeForDrink(drinkId);
-
-    el.sheetBackdrop.hidden = false;
-    document.body.classList.add('sheet-open');
 
     el.sheetTitle.textContent = res.title;
     el.sheetSubtitle.textContent = res.subtitle;
@@ -442,12 +408,14 @@
       });
     }
 
+    const focusedOption = document.activeElement?.dataset.recipeOption;
     if (res.controls.coffeeOptions.length > 0) {
       el.sheetCoffeeRow.hidden = false;
       el.sheetCoffeeGroup.innerHTML = '';
       res.controls.coffeeOptions.forEach(function (opt) {
         const btn = createBtn(opt.label, {
           class: 'seg-btn',
+          'data-recipe-option': 'coffee-' + opt.value,
           'aria-pressed': String(opt.value === res.controls.selectedCoffeeG)
         }, function () {
           pref.coffeeG = opt.value;
@@ -466,6 +434,7 @@
       res.controls.teaBagOptions.forEach(function (opt) {
         const btn = createBtn(opt.label, {
           class: 'seg-btn',
+          'data-recipe-option': 'tea-' + opt.value,
           'aria-pressed': String(opt.value === res.controls.selectedTeaBags)
         }, function () {
           pref.teaBags = opt.value;
@@ -505,19 +474,28 @@
     const anyTune = !el.sheetBrewRow.hidden || !el.sheetCoffeeRow.hidden || !el.sheetTeaBagRow.hidden || !el.sheetRichRow.hidden || !el.sheetKidsServingsRow.hidden || !el.sheetKidsIceRow.hidden;
     el.sheetTuneBox.hidden = !anyTune;
 
-    el.sheetResultContent.innerHTML = '';
-    el.sheetResultContent.appendChild(buildResultFragment(res));
+    el.sheetResultContent.replaceChildren(buildResultFragment(res));
+    if (focusedOption) {
+      el.sheetTuneBox.querySelector('[data-recipe-option="' + focusedOption + '"]')?.focus({ preventScroll: true });
+    }
   }
 
   function openSheet(drinkId) {
     activeSheetDrinkId = drinkId;
+    el.sheetTuneBox.open = false;
     renderSheet();
-    el.sheetCloseBtn.focus();
+    el.drinkSheet.showModal();
+    document.body.classList.add('sheet-open');
+    el.drinkSheet.querySelector('.sheet-body').scrollTop = 0;
   }
 
   function closeSheet() {
+    if (!activeSheetDrinkId) return;
+    const card = drinkCards.get(activeSheetDrinkId);
     activeSheetDrinkId = null;
-    renderSheet();
+    el.drinkSheet.close();
+    document.body.classList.remove('sheet-open');
+    card.focus({ preventScroll: true });
   }
 
   function renderAll() {
@@ -540,40 +518,53 @@
     });
   });
 
-  function normalizeShareModeForTarget(nextTarget) {
-    if (!calc.supportsShareMode(nextTarget, 'yuanyang') && state.shareMode === 'share_two') {
-      state.shareMode = 'solo';
-      // 離開 2 人分著喝模式時，重置被雙人模式拉高的 4 g 咖啡粉，避免單人誤喝雙倍咖啡因
-      if (state.prefs.latte.coffeeG === 4) state.prefs.latte.coffeeG = 2;
-      if (state.prefs.yuanyang.coffeeG === 4) state.prefs.yuanyang.coffeeG = 2;
+  function setShareMode(mode) {
+    state.shareMode = mode;
+    // 分開記住單人配方，切換為兩人時預設使用雙份。
+    if (mode === 'share_two') {
+      for (const id of ['latte', 'yuanyang']) {
+        const pref = state.prefs[id];
+        pref.soloCoffeeG = pref.coffeeG;
+        pref.coffeeG = pref.shareCoffeeG ?? 4;
+      }
+    } else {
+      for (const id of ['latte', 'yuanyang']) {
+        const pref = state.prefs[id];
+        pref.shareCoffeeG = pref.coffeeG;
+        pref.coffeeG = pref.soloCoffeeG ?? 2;
+      }
     }
+  }
+
+  function setTarget(target) {
+    if (target === state.targetMl) return;
+    state.targetMl = target;
+    if (state.shareMode === 'share_two' && !calc.supportsShareMode(target, 'yuanyang')) {
+      setShareMode('solo');
+    }
+    saveState();
+    renderAll();
   }
 
   el.targetPresetGroup.addEventListener('click', function (e) {
     const btn = e.target.closest('.chip');
     if (!btn) return;
-    state.targetMl = Number(btn.getAttribute('data-target'));
-    normalizeShareModeForTarget(state.targetMl);
-    saveState();
-    renderAll();
+    setTarget(Number(btn.getAttribute('data-target')));
+    el.customTargetInput.value = String(state.targetMl);
   });
 
-  el.customTargetInput.addEventListener('input', function () {
-    const raw = Number(el.customTargetInput.value);
-    if (!Number.isFinite(raw) || raw < 100) return;
-    state.targetMl = calc.clampTargetMl(raw);
-    normalizeShareModeForTarget(state.targetMl);
-    saveState();
-    renderAll();
+  el.customTargetForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const value = el.customTargetInput.valueAsNumber;
+    if (Number.isFinite(value)) setTarget(calc.clampTargetMl(value));
+    el.customTargetInput.value = String(state.targetMl);
+    el.customTargetInput.blur();
   });
-
-  el.customTargetInput.addEventListener('blur', function () {
-    const clamped = calc.clampTargetMl(el.customTargetInput.value);
-    state.targetMl = clamped;
-    el.customTargetInput.value = String(clamped);
-    normalizeShareModeForTarget(state.targetMl);
-    saveState();
-    renderAll();
+  el.customTargetInput.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      el.customTargetInput.value = String(state.targetMl);
+      el.customTargetInput.blur();
+    }
   });
 
   el.urgentDrinkGroup.addEventListener('click', function (e) {
@@ -625,37 +616,41 @@
   });
 
   el.sheetCloseBtn.addEventListener('click', closeSheet);
-  el.sheetBackdrop.addEventListener('click', function (e) {
-    if (e.target === el.sheetBackdrop) closeSheet();
+  el.drinkSheet.addEventListener('click', function (event) {
+    if (event.target === el.drinkSheet) closeSheet();
   });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && activeSheetDrinkId) closeSheet();
+  el.drinkSheet.addEventListener('cancel', function (event) {
+    event.preventDefault();
+    closeSheet();
   });
 
   const isStandalone = document.documentElement.dataset.standalone === 'true' || window.location.protocol === 'file:';
 
   function updateOnlineBadge() {
-    if (!el.offlineBadge) return;
+    const ready = Boolean(navigator.serviceWorker?.controller);
+    el.offlineBadge.hidden = !isStandalone && !ready && navigator.onLine;
     if (isStandalone) {
       el.offlineBadge.textContent = '單檔離線版';
-      return;
+    } else if (ready) {
+      el.offlineBadge.textContent = navigator.onLine ? '離線就緒' : '離線使用中';
+    } else {
+      el.offlineBadge.textContent = '目前無網路';
     }
-    el.offlineBadge.textContent = navigator.onLine ? 'PWA 離線就緒' : '離線運作中';
   }
 
   window.addEventListener('online', updateOnlineBadge);
   window.addEventListener('offline', updateOnlineBadge);
   updateOnlineBadge();
 
-  if (
-    !isStandalone &&
-    'serviceWorker' in navigator &&
-    (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ) {
+  if (!isStandalone && 'serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.addEventListener('controllerchange', updateOnlineBadge);
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
+      navigator.serviceWorker.register('./sw.js').catch(function (error) {
+        console.warn('無法準備離線快取', error);
+      });
     });
   }
 
+  el.customTargetInput.value = String(state.targetMl);
   renderAll();
 })();

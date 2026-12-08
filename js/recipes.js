@@ -94,6 +94,7 @@
   ];
 
   function clampTargetMl(raw) {
+    if (raw == null || (typeof raw === 'string' && raw.trim() === '')) return 800;
     const num = Number(raw);
     if (!Number.isFinite(num)) return 800;
     return Math.min(CONFIG.targetRange.max, Math.max(CONFIG.targetRange.min, Math.round(num)));
@@ -131,16 +132,18 @@
     const meltedMl = Math.round(dissolvedVolume + iceInCupG * f.iceMeltedMlPerG);
 
     if (opts.splitBeforeIce) {
+      const perCupIceG = opts.perCupIceG ?? 100;
       const shakePct = Math.round((dissolvedVolume / shakerMl) * 100);
       return {
         shakerMl,
         dissolvedMl: Math.round(dissolvedVolume),
         withIceMl: Math.round(dissolvedVolume), // 主杯搖勻階段不加冰
-        meltedMl: Math.round(dissolvedVolume + (opts.perCupIceG || 100) * 2 * f.iceMeltedMlPerG),
+        meltedMl: Math.round(dissolvedVolume + perCupIceG * 2 * f.iceMeltedMlPerG),
         fillPct: shakePct,
         level: shakePct > CONFIG.fillThresholds.safeMaxPct ? 'caution' : 'safe',
-        label: '無冰搖勻空間充足',
-        advice: '900 ml 主杯先不放冰搖勻（佔 ' + shakePct + '%），平均分裝 2 杯後再各自補 ' + (opts.perCupIceG || 100) + ' g 冰塊。'
+        finishPerCupMl: Math.round(dissolvedVolume / 2 + perCupIceG * f.iceSolidMlPerG),
+        label: '分裝前主杯水位（未加冰）',
+        advice: '主杯內容物先混合均勻，再平均分裝 2 杯' + (perCupIceG > 0 ? '，各補 ' + perCupIceG + ' g 冰塊。' : '。')
       };
     }
 
@@ -156,7 +159,7 @@
     } else if (fillPct > CONFIG.fillThresholds.safeMaxPct) {
       level = 'caution';
       label = '900 ml 杯較滿，冰塊最後輕放';
-      advice = '含冰約 ' + withIceMl + ' ml（佔 ' + fillPct + '%），先搖勻再慢慢補冰即可避免溢出。';
+      advice = '含冰約 ' + withIceMl + ' ml（佔 ' + fillPct + '%），先搖勻，再視剩餘空間分次加冰。';
     }
 
     return {
@@ -209,7 +212,7 @@
 
     if (targetMl === 400) {
       tierLabel = '400 ml 標準杯';
-      subtitle = '定案標準單杯（含冰約 382 ml／全融約 373 ml）';
+      subtitle = '日常單杯配方';
     } else if (targetMl === 500) {
       tierLabel = '500 ml 中杯';
       subtitle = '1 人中杯（300 ml 水＋35 g 奶粉，濃郁順口）';
@@ -220,13 +223,13 @@
       tierLabel = '750 ml 單人大杯';
       subtitle = '1 人獨享大杯・濃奶比例（400 ml 水＋40 g 奶粉）';
     } else if (targetMl === 800) {
-      tierLabel = '800 ml 單人清爽大杯';
+      tierLabel = '800 ml 單人' + (richerMilk ? '濃奶' : '清爽') + '大杯';
       subtitle = richerMilk
         ? '1 人獨享大杯・濃奶微調（400 ml 水＋40 g 奶粉）'
-        : '1 人獨享大杯定案版（奶粉鎖 40 g、咖啡不加倍，防逆流與滿溢）';
+        : '清爽配比，使用 40 g 奶粉';
     } else if (targetMl < 400) {
       tierLabel = targetMl + ' ml 小杯';
-      subtitle = '依目標 ' + targetMl + ' ml 等比微調，維持 12 g/100 ml 黃金奶水比';
+      subtitle = '依容量調整水、奶粉與冰塊用量';
     } else if (targetMl >= 700) {
       tierLabel = targetMl + ' ml 單人大杯';
       subtitle = '1 人獨享大杯（奶粉鎖 40 g、咖啡控量，900 ml 搖搖杯即時校核）';
@@ -281,18 +284,20 @@
       const powderG = isDouble ? 60 : 30;
       const iceG = kidsIce ? (isDouble ? 80 : 50) : 0;
 
-      const fill = evaluateFill(waterMl, powderG, 0, iceG);
+      const fill = isDouble
+        ? evaluateFill(waterMl, powderG, 0, 0, { splitBeforeIce: true, perCupIceG: iceG / 2 })
+        : evaluateFill(waterMl, powderG, 0, iceG);
       const items = [
         { key: 'liquid', label: '冰開水（4°C）', value: waterMl + ' ml', note: isDouble ? '2 份總水量（分 2 杯喝）' : '固定 1 份基準，不受大人杯量影響' },
         { key: 'powder', label: '紅牛全脂奶粉', value: powderG + ' g', note: isDouble ? '約 2 份乳品（每杯 30 g）' : '約 1 份乳品（國健署標準）' },
-        { key: 'ice', label: '冰塊（最後放）', value: iceG > 0 ? iceG + ' g' : '不加冰', note: iceG > 0 ? '搖勻後再放入' : '依小朋友習慣可切換少冰' }
+        { key: 'ice', label: '冰塊（最後放）', value: iceG > 0 ? iceG + ' g' : '不加冰', note: iceG > 0 ? (isDouble ? '分杯後各補 ' + iceG / 2 + ' g' : '搖勻後再放入') : '依小朋友習慣可切換少冰' }
       ];
       const steps = [
         '確認杯內乾淨無塗層放彈簧球，先倒入 ' + waterMl + ' ml 冰開水。',
         '倒入 ' + powderG + ' g 紅牛奶粉，蓋緊搖晃 ' + (isDouble ? '15' : '10') + ' 秒至完全溶解。',
         iceG > 0
           ? (isDouble ? '平均分裝為 2 杯，再各補 40 g 冰塊輕晃降溫。' : '最後放入 ' + iceG + ' g 冰塊輕晃降溫。')
-          : (isDouble ? '平均分裝為 2 杯，每杯約 223 ml。' : '即可直接飲用，無須另加糖。')
+          : (isDouble ? '平均分裝為 2 杯，每杯約 ' + fill.finishPerCupMl + ' ml。' : '即可直接飲用，無須另加糖。')
       ];
 
       return {
@@ -320,7 +325,7 @@
           kidsIce
         },
         badges: [
-          '成品約 ' + fill.withIceMl + ' ml',
+          isDouble ? '每杯約 ' + fill.finishPerCupMl + ' ml' : '成品約 ' + fill.withIceMl + ' ml',
           isDouble ? '2 份乳品（分 2 杯）' : '國健署 1 份乳品'
         ]
       };
@@ -373,7 +378,7 @@
         coffeeOptions = [
           { value: 2, label: '2 g（定案標準）' },
           { value: 3, label: '3 g（過渡中濃）' },
-          { value: 4, label: '4 g（戒斷初期）' }
+          { value: 4, label: '4 g（濃郁）' }
         ];
         coffeeG = (input && [2, 3, 4].indexOf(Number(input.coffeeG)) >= 0) ? Number(input.coffeeG) : 2;
       } else if (drink.id === 'yuanyang') {
@@ -441,14 +446,14 @@
         const items = [
           { key: 'hot_tea', label: '1. ' + vesselText + '熱萃', value: hotWaterMl + ' ml 熱水 ＋ ' + hotTeaBags + ' 包茶', note: '計時 1.5～2 分鐘撈出，勿擠壓' },
           ...(drink.hasCoffee ? [{ key: 'coffee', label: '1b. 趁熱溶咖啡粉', value: coffeeG + ' g', note: '撈出茶包後趁熱直接拌勻' }] : []),
-          { key: 'chill_ice', label: '2. 保冷杯急冷冰塊', value: chillIceG + ' g', note: '先放保冷杯（免鋼球），倒熱茶晃 10 秒降溫成約 ' + teaBaseMl + ' ml 冰茶' },
+          { key: 'chill_ice', label: '2. 保冷杯急冷冰塊', value: chillIceG + ' g', note: '先放保冷杯（免鋼球），倒入熱茶後開蓋攪拌，急冷後約 ' + teaBaseMl + ' ml 冰茶' },
           { key: 'fresh_milk', label: '3. 倒入冰鮮奶', value: freshMilkMl + ' ml', note: '不需放不鏽鋼彈簧球' },
           { key: 'lock_ice', label: '4. 補冰鎖溫', value: isShareTwo ? '分杯各補 80 g' : lockIceG + ' g', note: isShareTwo ? '分裝 2 杯後再各自補冰輕搖' : '輕搖幾下即可飲用' }
         ];
 
         const steps = [
           vesselText + '倒入 ' + hotWaterMl + ' ml 熱水泡 ' + hotTeaBags + ' 包紅茶，嚴格計時 1.5～2 分鐘拎出丟掉（勿擠壓）。' + (drink.hasCoffee ? '趁熱拌勻 ' + coffeeG + ' g 咖啡粉。' : ''),
-          '保冷杯先放 ' + chillIceG + ' g 冰塊（免放鋼球），倒入熱茶輕晃 10 秒融冰急冷。',
+          '保冷杯先放 ' + chillIceG + ' g 冰塊（免放鋼球），倒入熱茶後開蓋攪拌，待茶湯降溫。',
           '倒入 ' + freshMilkMl + ' ml 冰鮮奶。',
           isShareTwo
             ? '先平均分裝到 2 個杯子，再各自補 80 g 冰塊輕搖鎖溫。'
@@ -462,7 +467,7 @@
           availableShareModes,
           brewMode,
           title: drink.name + '｜熱萃急冷（鮮奶版）',
-          subtitle: '忘記冷泡 3 分鐘應急・' + (isShareTwo ? '2 人分著喝' : '目標 ' + targetMl + ' ml') + '・免鋼球',
+          subtitle: '忘記冷泡時的備用配方・' + (isShareTwo ? '2 人分著喝' : '目標 ' + targetMl + ' ml') + '・免鋼球',
           items,
           steps,
           fill,
@@ -550,17 +555,17 @@
           key: 'chill',
           label: '2. 保冷杯急冷',
           value: (coldWaterMl > 0 ? coldWaterMl + ' ml 冰水 ＋ ' : '') + chillIceG + ' g 冰塊',
-          note: '先不放鋼球，倒熱茶晃 10～15 秒 → 還原約 ' + chilledTeaBaseMl + ' ml 冰茶'
+          note: '先不放鋼球，倒入熱茶後開蓋攪拌，急冷後約 ' + chilledTeaBaseMl + ' ml 冰茶'
         },
         ...(drink.hasCoffee ? [{ key: 'coffee', label: '3. 雀巢咖啡粉', value: coffeeG + ' g', note: '放鋼球後與奶粉一起倒入' }] : []),
         { key: 'powder', label: (drink.hasCoffee ? '4. ' : '3. ') + '紅牛全脂奶粉', value: powderG + ' g', note: isShareTwo ? '確認茶湯冰涼再下粉，搖 15 秒防結塊' : '確認茶湯已冰涼再加粉搖 10 秒' },
-        { key: 'lock_ice', label: (drink.hasCoffee ? '5. ' : '4. ') + '補冰鎖溫', value: lockIceLabel, note: isShareTwo ? '分裝 2 杯後再各自補冰' : '最後放入，防結塊與融冰稀釋' }
+        { key: 'lock_ice', label: (drink.hasCoffee ? '5. ' : '4. ') + '補冰鎖溫', value: lockIceLabel, note: isShareTwo ? '分裝 2 杯後再各自補冰' : '最後放入，水位以 ' + lockIceG + ' g 冰塊估算' }
       ];
 
       const steps = [
         vesselText + '倒 ' + hotWaterMl + ' ml 熱水泡 ' + hotTeaBags + ' 包紅茶，計時 1.5～2 分鐘撈出丟棄（勿在保冷杯悶泡、勿擠壓）。',
-        '保冷杯先放 ' + (coldWaterMl > 0 ? coldWaterMl + ' ml 冰開水＋' : '') + chillIceG + ' g 冰塊（先不放鋼球），倒入熱茶輕晃 10～15 秒急冷成約 ' + chilledTeaBaseMl + ' ml 冰茶底。',
-        '放進彈簧球，倒入 ' + powderG + ' g 奶粉' + (drink.hasCoffee ? '＋' + coffeeG + ' g 咖啡粉' : '') + '，蓋緊用力搖 ' + (isShareTwo ? '15 秒確認杯底無結塊。' : '10 秒。'),
+        '保冷杯先放 ' + (coldWaterMl > 0 ? coldWaterMl + ' ml 冰開水＋' : '') + chillIceG + ' g 冰塊（先不放鋼球），倒入熱茶後開蓋攪拌，急冷後約 ' + chilledTeaBaseMl + ' ml 冰茶底。',
+        '確認茶湯冷卻後，放進彈簧球，倒入 ' + powderG + ' g 奶粉' + (drink.hasCoffee ? '＋' + coffeeG + ' g 咖啡粉' : '') + '，蓋緊用力搖 ' + (isShareTwo ? '15 秒確認杯底無結塊。' : '10 秒。'),
         isShareTwo
           ? '先平均分裝進 2 個杯子，再各自補 100 g 冰塊鎖溫。'
           : '最後補 ' + lockIceLabel + ' 冰塊鎖溫，即可蓋緊帶出門。'
@@ -573,7 +578,7 @@
         availableShareModes,
         brewMode,
         title: drink.name + '｜熱萃急冷（奶粉版）',
-        subtitle: '忘記冷泡 3 分鐘應急・' + (isShareTwo ? '2 人分著喝' : '目標 ' + targetMl + ' ml') + '・不稀釋熱平衡',
+        subtitle: '忘記冷泡時的備用配方・' + (isShareTwo ? '2 人分著喝' : '目標 ' + targetMl + ' ml'),
         items,
         steps,
         fill,
@@ -640,20 +645,20 @@
         label: '雀巢金牌咖啡粉',
         value: coffeeG + ' g',
         note: (drink.id === 'yuanyang' && isLarge)
-          ? '不加倍，避免與 2 包紅茶咖啡因疊加過頭'
+          ? '此配方同時含紅茶與咖啡'
           : '冷水可直溶，與奶粉一起倒入'
       }] : []),
       {
         key: 'powder',
         label: '紅牛全脂奶粉',
         value: powderG + ' g',
-        note: isLarge ? '單人減負上限 40 g，保有奶香不膩口' : (isShareTwo ? '每人份 30 g × 2（先水後粉防結塊）' : '先水後粉防結塊')
+        note: isLarge ? '單人配方用量上限 40 g' : (isShareTwo ? '每人份 30 g × 2（先水後粉防結塊）' : '先水後粉防結塊')
       },
       {
         key: 'ice',
         label: '冰塊（最後放）',
         value: iceLabel,
-        note: isShareTwo ? '先不進主杯，分裝 2 杯後再各補 100 g' : '搖勻後最後放入鎖溫，防卡彈簧球'
+        note: isShareTwo ? '分裝 2 杯後再各補 100 g' : '搖勻後放冰，水位以 ' + iceG + ' g 冰塊估算'
       }
     ];
 
@@ -694,7 +699,7 @@
         kidsIce: false
       },
       badges: isShareTwo
-        ? ['無冰搖勻約 ' + fill.dissolvedMl + ' ml', '分杯各約 375 ml']
+        ? ['無冰搖勻約 ' + fill.dissolvedMl + ' ml', '分杯各約 ' + fill.finishPerCupMl + ' ml']
         : ['含冰約 ' + fill.withIceMl + ' ml', '全融約 ' + fill.meltedMl + ' ml']
     };
   }

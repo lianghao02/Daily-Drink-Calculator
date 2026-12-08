@@ -155,3 +155,17 @@ test('自訂目標容量極端邊界防呆（夾緊於 300~900 ml，900 ml 單�
   assert.ok(maxSolo.fill.fillPct > 85);
   assert.notEqual(maxSolo.fill.level, 'safe');
 });
+
+test('雙人配方區分主杯無冰水位與分杯含冰成品量', () => {
+  const adults = calc.calculateRecipe({ targetMl: 800, drinkId: 'yuanyang', shareMode: 'share_two' });
+  assert.equal(adults.fill.withIceMl, 547);
+  assert.equal(adults.fill.finishPerCupMl, 383);
+
+  const kids = calc.calculateRecipe({ drinkId: 'kids_milk', kidsServings: 2, kidsIce: true });
+  assert.equal(kids.fill.withIceMl, 445);
+  assert.equal(kids.fill.finishPerCupMl, 266);
+
+  const noIce = calc.calculateRecipe({ drinkId: 'kids_milk', kidsServings: 2 });
+  assert.equal(noIce.fill.finishPerCupMl, 223);
+  assert.equal(noIce.fill.meltedMl, 445);
+});

@@ -524,6 +524,11 @@ button {
   gap: 8px;
 }
 
+.urgent-controls .tune-box {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
 .urgent-result {
   background: var(--series-bg-surface-warm);
 }
@@ -1064,6 +1069,24 @@ button {
             <button type="button" class="seg-btn" data-urgent-mode="hot_fresh_milk">鮮奶版</button>
           </div>
         </div>
+
+        <details class="tune-box" id="urgentTuneBox" hidden>
+          <summary>微調配方</summary>
+          <div class="tune-controls">
+            <div class="tune-row" id="urgentCoffeeRow" hidden>
+              <span class="tune-label">咖啡粉</span>
+              <div class="seg-group" id="urgentCoffeeGroup" role="group" aria-label="急冷咖啡粉克數"></div>
+            </div>
+
+            <div class="tune-row" id="urgentRichRow" hidden>
+              <span class="tune-label">奶香濃淡</span>
+              <div class="seg-group" id="urgentRichGroup" role="group" aria-label="急冷大杯茶水量">
+                <button type="button" class="seg-btn" data-urgent-rich="false">清爽</button>
+                <button type="button" class="seg-btn" data-urgent-rich="true">濃奶</button>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div class="card urgent-result" id="urgentResultCard"></div>
@@ -1087,7 +1110,7 @@ button {
               <li>含乳冰飲在室溫累計放置超過 <strong>2 小時</strong>就丟棄，環境高於 32°C 時縮短為 <strong>1 小時</strong>。</li>
               <li>當天以中性洗碗精與杯刷洗淨杯身、彈簧球、飲口與矽膠圈，開蓋晾乾。</li>
             </ul>
-            <p class="guide-source"><a href="https://www.fda.gov/consumers/consumer-updates/are-you-storing-food-safely">FDA 食品保存指引</a>（需連線）</p>
+            <p class="guide-source"><a href="https://www.fda.gov/consumers/consumer-updates/are-you-storing-food-safely" target="_blank" rel="noopener noreferrer">FDA 食品保存指引</a>（需連線）</p>
           </div>
         </details>
 
@@ -1973,6 +1996,11 @@ button {
     urgentTargetTag: document.getElementById('urgentTargetTag'),
     urgentDrinkGroup: document.getElementById('urgentDrinkGroup'),
     urgentMethodGroup: document.getElementById('urgentMethodGroup'),
+    urgentTuneBox: document.getElementById('urgentTuneBox'),
+    urgentCoffeeRow: document.getElementById('urgentCoffeeRow'),
+    urgentCoffeeGroup: document.getElementById('urgentCoffeeGroup'),
+    urgentRichRow: document.getElementById('urgentRichRow'),
+    urgentRichGroup: document.getElementById('urgentRichGroup'),
     urgentResultCard: document.getElementById('urgentResultCard'),
     // 飲品詳情底部抽屜
     drinkSheet: document.getElementById('drinkSheet'),
@@ -2313,6 +2341,40 @@ button {
     });
 
     const res = getRecipeForDrink(state.urgentDrinkId, state.urgentMode);
+    const pref = state.prefs[state.urgentDrinkId];
+    const focusedOption = document.activeElement?.dataset.urgentOption;
+
+    if (res.controls.coffeeOptions.length > 0) {
+      el.urgentCoffeeRow.hidden = false;
+      el.urgentCoffeeGroup.innerHTML = '';
+      res.controls.coffeeOptions.forEach(function (opt) {
+        const btn = createBtn(opt.label, {
+          class: 'seg-btn',
+          'data-urgent-option': 'coffee-' + opt.value,
+          'aria-pressed': String(opt.value === res.controls.selectedCoffeeG)
+        }, function () {
+          pref.coffeeG = opt.value;
+          saveState();
+          renderAll();
+        });
+        el.urgentCoffeeGroup.appendChild(btn);
+      });
+    } else {
+      el.urgentCoffeeRow.hidden = true;
+    }
+
+    el.urgentRichRow.hidden = !res.controls.showRicherMilk;
+    if (res.controls.showRicherMilk) {
+      el.urgentRichGroup.querySelectorAll('.seg-btn').forEach(function (btn) {
+        const isRich = btn.getAttribute('data-urgent-rich') === 'true';
+        btn.setAttribute('aria-pressed', String(isRich === Boolean(res.controls.richerMilk)));
+      });
+    }
+
+    const anyUrgentTune = !el.urgentCoffeeRow.hidden || !el.urgentRichRow.hidden;
+    el.urgentTuneBox.hidden = !anyUrgentTune;
+    if (!anyUrgentTune) el.urgentTuneBox.open = false;
+
     el.urgentResultCard.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'bar-head';
@@ -2321,6 +2383,10 @@ button {
     head.appendChild(h);
     el.urgentResultCard.appendChild(head);
     el.urgentResultCard.appendChild(buildResultFragment(res));
+
+    if (focusedOption) {
+      el.urgentTuneBox.querySelector('[data-urgent-option="' + focusedOption + '"]')?.focus({ preventScroll: true });
+    }
   }
 
   function renderSheet() {
@@ -2510,6 +2576,14 @@ button {
     state.urgentMode = btn.getAttribute('data-urgent-mode');
     saveState();
     renderUrgentPage();
+  });
+
+  el.urgentRichGroup.addEventListener('click', function (e) {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.prefs[state.urgentDrinkId].richerMilk = btn.getAttribute('data-urgent-rich') === 'true';
+    saveState();
+    renderAll();
   });
 
   el.sheetUrgentBtn.addEventListener('click', function () {

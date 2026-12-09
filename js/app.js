@@ -31,6 +31,11 @@
     urgentTargetTag: document.getElementById('urgentTargetTag'),
     urgentDrinkGroup: document.getElementById('urgentDrinkGroup'),
     urgentMethodGroup: document.getElementById('urgentMethodGroup'),
+    urgentTuneBox: document.getElementById('urgentTuneBox'),
+    urgentCoffeeRow: document.getElementById('urgentCoffeeRow'),
+    urgentCoffeeGroup: document.getElementById('urgentCoffeeGroup'),
+    urgentRichRow: document.getElementById('urgentRichRow'),
+    urgentRichGroup: document.getElementById('urgentRichGroup'),
     urgentResultCard: document.getElementById('urgentResultCard'),
     // 飲品詳情底部抽屜
     drinkSheet: document.getElementById('drinkSheet'),
@@ -371,6 +376,40 @@
     });
 
     const res = getRecipeForDrink(state.urgentDrinkId, state.urgentMode);
+    const pref = state.prefs[state.urgentDrinkId];
+    const focusedOption = document.activeElement?.dataset.urgentOption;
+
+    if (res.controls.coffeeOptions.length > 0) {
+      el.urgentCoffeeRow.hidden = false;
+      el.urgentCoffeeGroup.innerHTML = '';
+      res.controls.coffeeOptions.forEach(function (opt) {
+        const btn = createBtn(opt.label, {
+          class: 'seg-btn',
+          'data-urgent-option': 'coffee-' + opt.value,
+          'aria-pressed': String(opt.value === res.controls.selectedCoffeeG)
+        }, function () {
+          pref.coffeeG = opt.value;
+          saveState();
+          renderAll();
+        });
+        el.urgentCoffeeGroup.appendChild(btn);
+      });
+    } else {
+      el.urgentCoffeeRow.hidden = true;
+    }
+
+    el.urgentRichRow.hidden = !res.controls.showRicherMilk;
+    if (res.controls.showRicherMilk) {
+      el.urgentRichGroup.querySelectorAll('.seg-btn').forEach(function (btn) {
+        const isRich = btn.getAttribute('data-urgent-rich') === 'true';
+        btn.setAttribute('aria-pressed', String(isRich === Boolean(res.controls.richerMilk)));
+      });
+    }
+
+    const anyUrgentTune = !el.urgentCoffeeRow.hidden || !el.urgentRichRow.hidden;
+    el.urgentTuneBox.hidden = !anyUrgentTune;
+    if (!anyUrgentTune) el.urgentTuneBox.open = false;
+
     el.urgentResultCard.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'bar-head';
@@ -379,6 +418,10 @@
     head.appendChild(h);
     el.urgentResultCard.appendChild(head);
     el.urgentResultCard.appendChild(buildResultFragment(res));
+
+    if (focusedOption) {
+      el.urgentTuneBox.querySelector('[data-urgent-option="' + focusedOption + '"]')?.focus({ preventScroll: true });
+    }
   }
 
   function renderSheet() {
@@ -568,6 +611,14 @@
     state.urgentMode = btn.getAttribute('data-urgent-mode');
     saveState();
     renderUrgentPage();
+  });
+
+  el.urgentRichGroup.addEventListener('click', function (e) {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.prefs[state.urgentDrinkId].richerMilk = btn.getAttribute('data-urgent-rich') === 'true';
+    saveState();
+    renderAll();
   });
 
   el.sheetUrgentBtn.addEventListener('click', function () {

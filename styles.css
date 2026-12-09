@@ -511,6 +511,11 @@ button {
   gap: 8px;
 }
 
+.urgent-controls .tune-box {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
 .urgent-result {
   background: var(--series-bg-surface-warm);
 }

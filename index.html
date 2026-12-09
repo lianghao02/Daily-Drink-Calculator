@@ -91,6 +91,24 @@
             <button type="button" class="seg-btn" data-urgent-mode="hot_fresh_milk">鮮奶版</button>
           </div>
         </div>
+
+        <details class="tune-box" id="urgentTuneBox" hidden>
+          <summary>微調配方</summary>
+          <div class="tune-controls">
+            <div class="tune-row" id="urgentCoffeeRow" hidden>
+              <span class="tune-label">咖啡粉</span>
+              <div class="seg-group" id="urgentCoffeeGroup" role="group" aria-label="急冷咖啡粉克數"></div>
+            </div>
+
+            <div class="tune-row" id="urgentRichRow" hidden>
+              <span class="tune-label">奶香濃淡</span>
+              <div class="seg-group" id="urgentRichGroup" role="group" aria-label="急冷大杯茶水量">
+                <button type="button" class="seg-btn" data-urgent-rich="false">清爽</button>
+                <button type="button" class="seg-btn" data-urgent-rich="true">濃奶</button>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div class="card urgent-result" id="urgentResultCard"></div>
@@ -114,7 +132,7 @@
               <li>含乳冰飲在室溫累計放置超過 <strong>2 小時</strong>就丟棄，環境高於 32°C 時縮短為 <strong>1 小時</strong>。</li>
               <li>當天以中性洗碗精與杯刷洗淨杯身、彈簧球、飲口與矽膠圈，開蓋晾乾。</li>
             </ul>
-            <p class="guide-source"><a href="https://www.fda.gov/consumers/consumer-updates/are-you-storing-food-safely">FDA 食品保存指引</a>（需連線）</p>
+            <p class="guide-source"><a href="https://www.fda.gov/consumers/consumer-updates/are-you-storing-food-safely" target="_blank" rel="noopener noreferrer">FDA 食品保存指引</a>（需連線）</p>
           </div>
         </details>
 

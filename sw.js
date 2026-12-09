@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'daily-drink-calc-';
-const CACHE_NAME = CACHE_PREFIX + 'v1.2.3';
+const CACHE_NAME = CACHE_PREFIX + 'v1.2.4';
 const ASSETS = [
   './',
   './index.html',

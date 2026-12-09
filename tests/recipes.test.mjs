@@ -169,3 +169,20 @@ test('雙人配方區分主杯無冰水位與分杯含冰成品量', () => {
   assert.equal(noIce.fill.finishPerCupMl, 223);
   assert.equal(noIce.fill.meltedMl, 445);
 });
+
+test('熱萃急冷頁微調控制：800 ml 奶粉版支援濃奶減水與鴛鴦咖啡粉切換，鮮奶版隱藏濃奶微調', () => {
+  const yyRich = calc.calculateRecipe({ targetMl: 800, drinkId: 'yuanyang', brewMode: 'hot_powder', coffeeG: 1, richerMilk: true });
+  assert.equal(yyRich.controls.showRicherMilk, true);
+  assert.equal(yyRich.controls.coffeeOptions.length, 2);
+  assert.equal(findValue(yyRich, 'coffee'), '1 g');
+  assert.equal(findValue(yyRich, 'chill'), '120 ml 冰水 ＋ 150 g 冰塊');
+
+  const yyFresh = calc.calculateRecipe({ targetMl: 800, drinkId: 'yuanyang', brewMode: 'hot_fresh_milk', coffeeG: 1 });
+  assert.equal(yyFresh.controls.showRicherMilk, false);
+  assert.equal(yyFresh.controls.coffeeOptions.length, 2);
+  assert.equal(findValue(yyFresh, 'coffee'), '1 g');
+
+  const mt400 = calc.calculateRecipe({ targetMl: 400, drinkId: 'milk_tea', brewMode: 'hot_powder' });
+  assert.equal(mt400.controls.showRicherMilk, false);
+  assert.equal(mt400.controls.coffeeOptions.length, 0);
+});
